@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 个人成绩异议与复核（私密邮件通道）
+    url: https://yhong91.github.io/course-scores/
+    about: 为保护学生隐私，个人成绩异议请勿提交公开 Issue！请登录查分页面，使用页面底部的「通过邮件私密反馈」一键生成规范邮件发送至 hongyang@agent.qq.com。

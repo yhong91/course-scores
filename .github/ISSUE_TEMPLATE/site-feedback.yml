@@ -1,0 +1,29 @@
+name: 网站显示与通用规则反馈
+description: 仅用于反馈查分页面故障、浏览器兼容性或课程通用计分规则疑问（请勿提交个人成绩申诉）
+title: "[页面反馈] 简述问题"
+labels: ["site-feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **重要提示：请勿在此提交个人成绩异议！**
+        > 本仓库 Issue 为**公开可见**。如对个人签到、随堂测验、课后作业或实验报告评分有异议，请直接在查分网页底部的**「邮件私密反馈」**发送至教师邮箱（一对一仅师生可见，切勿在公开 Issue 中暴露学号、姓名或个人扣分明细）。
+
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 反馈类型
+      options:
+        - 页面无法打开 / 浏览器兼容问题
+        - 总评预测或展示逻辑疑问
+        - 课程通用规则咨询（不含个人隐私）
+    validations:
+      required: true
+
+  - type: textarea
+    id: detail
+    attributes:
+      label: 问题描述
+      description: 请描述您遇到的页面问题或通用规则疑问（请勿包含学号、姓名或个人成绩截图）
+    validations:
+      required: true

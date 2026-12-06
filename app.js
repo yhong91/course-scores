@@ -10,6 +10,8 @@ let bundle = null;
 let currentCourseEntry = null;
 let currentStudent = null;
 
+const DEFAULT_APPEAL_EMAIL = "hongyang@agent.qq.com";
+
 const $ = (id) => document.getElementById(id);
 
 const els = {
@@ -92,6 +94,20 @@ const els = {
   componentsGridContainer: $("components-grid-container"),
   rulesCard: $("rules-card"),
   rulesList: $("rules-list"),
+  appealCard: $("appeal-card"),
+  appealEmailText: $("appeal-email-text"),
+  btnCopyEmail: $("btn-copy-email"),
+  appealCategory: $("appeal-category"),
+  appealTarget: $("appeal-target"),
+  appealQuickRow: $("appeal-quick-row"),
+  appealReason: $("appeal-reason"),
+  appealPreviewSubject: $("appeal-preview-subject"),
+  appealPreviewBody: $("appeal-preview-body"),
+  btnSendMailto: $("btn-send-mailto"),
+  btnCopySubject: $("btn-copy-subject"),
+  btnCopyBody: $("btn-copy-body"),
+  appealCopyToast: $("appeal-copy-toast"),
+  footerAppealLink: $("footer-appeal-link"),
   footerText: $("footer-text"),
 };
 
@@ -565,6 +581,162 @@ function renderStudentDetails(stu) {
 
   // 渲染各考核项明细
   renderComponentDetails(stu);
+  // 初始化邮件异议助手
+  setupAppealHelper(stu);
+}
+
+// ---------------- 私密邮件异议助手（方案 B） ----------------
+let toastTimer = null;
+
+function activeAppealEmail() {
+  return bundle?.course?.appealEmail || currentCourseEntry?.appealEmail || catalog?.appealEmail || DEFAULT_APPEAL_EMAIL;
+}
+
+function mailtoAddress(email) {
+  return String(email || "").trim().replace(/[^A-Za-z0-9.!#$%&'*+/=?^_`{|}~@-]/g, "");
+}
+
+function showCopyToast(msg) {
+  if (!els.appealCopyToast) return;
+  els.appealCopyToast.textContent = msg;
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    els.appealCopyToast.textContent = "";
+  }, 2400);
+}
+
+async function copyTextSafe(text, label) {
+  let copied = false;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    } catch {
+      copied = false;
+    }
+  }
+  if (!copied) {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      copied = document.execCommand("copy");
+      document.body.removeChild(ta);
+    } catch {
+      copied = false;
+    }
+  }
+  showCopyToast(copied ? `已复制${label} ✓` : `复制失败，请手动选中${label}复制`);
+}
+
+function quickSuggestionsFor(stu, categoryId) {
+  const comp = (stu.components || []).find((c) => c.id === categoryId);
+  if (!comp) return [];
+  const out = [];
+  for (const sec of comp.sections || []) {
+    if (sec.kind === "accordion_rubric") {
+      for (const it of sec.items || []) {
+        const scText = !it.submitted ? "未提交" : it.zeroReason ? `0分(${it.zeroReason})` : `${fmtNum(it.score)}分`;
+        out.push({ label: `${it.key}（${scText}）`, value: `${it.key}（当前 ${scText}）` });
+      }
+    } else if (sec.kind === "table" && Array.isArray(sec.rows)) {
+      const isCheckin = Array.isArray(sec.columns) && sec.columns[0] === "日期";
+      for (const row of sec.rows.slice(0, 6)) {
+        const first = typeof row[0] === "string" ? row[0] : "";
+        if (!first) continue;
+        const val = isCheckin ? `${first} 考勤签到` : first;
+        out.push({ label: val, value: val });
+      }
+    } else if (sec.kind === "stats_and_collapse_table") {
+      out.push({ label: "随堂测验记录", value: "随堂测验（请补充日期或题号）" });
+    }
+  }
+  return out;
+}
+
+function renderAppealQuickChips() {
+  if (!currentStudent) return;
+  const suggestions = quickSuggestionsFor(currentStudent, els.appealCategory.value);
+  if (suggestions.length === 0) {
+    els.appealQuickRow.classList.add("hidden");
+    els.appealQuickRow.innerHTML = "";
+    return;
+  }
+  els.appealQuickRow.classList.remove("hidden");
+  els.appealQuickRow.innerHTML =
+    `<span class="appeal-quick-label">快捷填入：</span>` +
+    suggestions
+      .map(
+        (s) =>
+          `<button type="button" class="preset-btn js-appeal-quick" data-fill="${escapeHtml(s.value)}">${escapeHtml(s.label)}</button>`
+      )
+      .join("");
+}
+
+function updateAppealDraft() {
+  if (!currentStudent || !bundle) return;
+  const email = activeAppealEmail();
+  const { course } = bundle;
+  const stu = currentStudent;
+
+  const catOption = els.appealCategory.selectedOptions?.[0];
+  const catLabel = catOption ? catOption.textContent : "成绩异议";
+  const targetText = els.appealTarget.value.trim() || "请补充具体项（如实验三 第1.1题）";
+  const reasonText = els.appealReason.value.trim() || "（请在此补充原报告页码、提交截图说明或其他核查依据）";
+
+  const compSummary = (stu.components || [])
+    .map((c) => `${c.label} 落袋 ${c.earnedScore.toFixed(2)} / 步调 ${c.paceScore.toFixed(2)}`)
+    .join("；");
+
+  const subject = `[成绩异议][${course.slug}] ${stu.studentId} ${stu.name} - ${catLabel} - ${targetText}`;
+  const body = [
+    `【所属课程】${course.officialName}（${course.slug}）`,
+    `【学生姓名】${stu.name}`,
+    `【学号】${stu.studentId}`,
+    `【当前阶段记录】已落袋 ${stu.earnedTotal.toFixed(2)} / 100，步调过程分 ${stu.paceProcessTotal.toFixed(2)}（${compSummary}）`,
+    `【异议类别】${catLabel}`,
+    `【具体异议项】${targetText}`,
+    `【异议理由与核查依据】`,
+    reasonText,
+    "",
+    "（注：如有补充截图或 .topo 附件，请直接添加到本邮件附件中发送。）",
+  ].join("\n");
+
+  els.appealPreviewSubject.textContent = subject;
+  els.appealPreviewBody.textContent = body;
+  els.btnSendMailto.href = `mailto:${mailtoAddress(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+function setupAppealHelper(stu) {
+  const email = activeAppealEmail();
+  if (!email) {
+    els.appealCard.classList.add("hidden");
+    return;
+  }
+  els.appealCard.classList.remove("hidden");
+  els.appealEmailText.textContent = email;
+
+  const opts = (stu.components || []).map((c) => ({
+    id: c.id,
+    label: c.preliminary ? `${c.label}（初评）` : c.label,
+  }));
+  opts.push({ id: "other", label: "总评计算口径 / 其他" });
+
+  // 默认优先选中含初评的考核项（如实验作业），否则选第一项
+  const defaultId = (stu.components || []).find((c) => c.preliminary)?.id || opts[0].id;
+  els.appealCategory.innerHTML = opts
+    .map((o) => `<option value="${escapeHtml(o.id)}">${escapeHtml(o.label)}</option>`)
+    .join("");
+  els.appealCategory.value = defaultId;
+  els.appealTarget.value = "";
+  els.appealReason.value = "";
+
+  renderAppealQuickChips();
+  updateAppealDraft();
 }
 
 // ---------------- 通用总评范围与预测引擎 ----------------
@@ -953,6 +1125,11 @@ function renderCatalogView() {
   els.resultArea.classList.add("hidden");
   els.catalogView.classList.remove("hidden");
   els.footerText.textContent = "课程阶段得分查询与总评预测 · 仅供学习规划参考";
+  const defaultEmail = catalog?.appealEmail || catalog?.courses?.[0]?.appealEmail || DEFAULT_APPEAL_EMAIL;
+  if (els.footerAppealLink) {
+    els.footerAppealLink.textContent = `成绩异议邮箱：${defaultEmail}`;
+    els.footerAppealLink.href = `mailto:${mailtoAddress(defaultEmail)}`;
+  }
 
   const list = catalog?.courses || [];
   if (list.length === 0) {
@@ -1018,6 +1195,11 @@ async function openCourse(slug, pushHistory = true) {
   els.courseSubtitle.innerHTML = `${escapeHtml(course.teachingClass)}<span class="dot">·</span><span>阶段性得分查询与总评得分范围预测</span>`;
   els.snapshotPill.textContent = `数据快照：${course.snapshotDate}`;
   els.footerText.textContent = `《${course.officialName}》${course.term ? ` · ${course.term}` : ""} · 仅供学习规划参考`;
+  const appealEmail = activeAppealEmail();
+  if (els.footerAppealLink) {
+    els.footerAppealLink.textContent = `成绩异议邮箱：${appealEmail}`;
+    els.footerAppealLink.href = `mailto:${mailtoAddress(appealEmail)}`;
+  }
 
   // 动态权重徽章
   const chips = (rubric.components || []).map((c) =>
@@ -1056,7 +1238,7 @@ function bindPair(rangeEl, numEl, min, max) {
 }
 
 function bindPresetButtons() {
-  document.querySelectorAll(".preset-btn").forEach((btn) => {
+  document.querySelectorAll(".preset-btn[data-target]").forEach((btn) => {
     if (btn.dataset.bound === "1") return;
     btn.dataset.bound = "1";
     btn.addEventListener("click", () => {
@@ -1128,6 +1310,29 @@ async function init() {
   });
 
   els.btnResetPred.addEventListener("click", resetPredictorDefaults);
+
+  els.appealCategory.addEventListener("change", () => {
+    renderAppealQuickChips();
+    updateAppealDraft();
+  });
+  els.appealTarget.addEventListener("input", updateAppealDraft);
+  els.appealReason.addEventListener("input", updateAppealDraft);
+  els.appealQuickRow.addEventListener("click", (ev) => {
+    const btn = ev.target.closest(".js-appeal-quick");
+    if (!btn) return;
+    els.appealTarget.value = btn.dataset.fill || "";
+    updateAppealDraft();
+    els.appealTarget.focus();
+  });
+  els.btnCopyEmail.addEventListener("click", () => copyTextSafe(activeAppealEmail(), "收件邮箱"));
+  els.btnCopySubject.addEventListener("click", () => copyTextSafe(els.appealPreviewSubject.textContent, "邮件主题"));
+  els.btnCopyBody.addEventListener("click", () => copyTextSafe(els.appealPreviewBody.textContent, "邮件正文"));
+  els.footerAppealLink.addEventListener("click", (ev) => {
+    if (currentStudent && els.appealCard && !els.appealCard.classList.contains("hidden")) {
+      ev.preventDefault();
+      els.appealCard.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  });
 
   els.btnLogout.addEventListener("click", () => {
     currentStudent = null;

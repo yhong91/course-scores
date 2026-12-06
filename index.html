@@ -264,10 +264,76 @@
         <h2>总评细则与说明</h2>
         <ul class="rules-list" id="rules-list"></ul>
       </section>
+
+      <!-- 成绩异议私密邮件反馈助手 -->
+      <section class="card appeal-card hidden" id="appeal-card" aria-labelledby="appeal-heading">
+        <div class="card-head">
+          <div>
+            <h2 id="appeal-heading">对当前得分有异议？通过邮件私密反馈</h2>
+            <p class="muted">一对一私密发送至教师邮箱，仅师生可见，可直接添加原报告截图或 <code>.topo</code> 附件，不公开个人成绩。</p>
+          </div>
+          <div class="appeal-mail-badge">
+            <span id="appeal-email-text">hongyang@agent.qq.com</span>
+            <button type="button" class="btn-mini" id="btn-copy-email">复制邮箱</button>
+          </div>
+        </div>
+
+        <div class="appeal-form-grid">
+          <div class="field">
+            <label for="appeal-category">异议类别</label>
+            <select id="appeal-category"></select>
+          </div>
+          <div class="field">
+            <label for="appeal-target">具体异议项</label>
+            <input
+              id="appeal-target"
+              type="text"
+              autocomplete="off"
+              placeholder="例如：实验三 · 1.1 拓扑正确性 / 10-26 签到"
+            />
+          </div>
+        </div>
+
+        <div class="appeal-quick-row hidden" id="appeal-quick-row" aria-label="快捷填入异议项"></div>
+
+        <div class="field appeal-reason-field">
+          <label for="appeal-reason">异议理由与核查依据（选填，也可在邮件客户端内继续补充）</label>
+          <textarea
+            id="appeal-reason"
+            rows="3"
+            placeholder="例如：原报告第 4 页已附跨交换机完整截图，且已提交 .topo 文件，请老师帮忙复核第 1.1 项证据分。"
+          ></textarea>
+        </div>
+
+        <div class="appeal-preview-box">
+          <div class="appeal-preview-row">
+            <span class="appeal-preview-label">邮件主题</span>
+            <code class="appeal-preview-subject" id="appeal-preview-subject">—</code>
+          </div>
+          <pre class="appeal-preview-body" id="appeal-preview-body">—</pre>
+        </div>
+
+        <div class="appeal-actions">
+          <a id="btn-send-mailto" class="btn-primary appeal-btn" href="#">打开默认邮箱发送 →</a>
+          <button type="button" class="btn-ghost" id="btn-copy-subject">复制邮件主题</button>
+          <button type="button" class="btn-ghost" id="btn-copy-body">复制邮件正文</button>
+          <span class="copy-toast" id="appeal-copy-toast" role="status" aria-live="polite"></span>
+        </div>
+
+        <p class="footnote">
+          提示：若在手机微信或网页版邮箱（如 QQ 邮箱 / 网易邮箱）中使用，可依次点击上方「复制邮箱」「复制邮件主题」「复制邮件正文」粘贴发送，并按需附加截图证据。
+        </p>
+      </section>
     </main>
 
     <footer class="page-footer">
       <span id="footer-text">课程阶段得分查询与总评预测 · 仅供学习规划参考</span>
+      <span class="footer-sep">·</span>
+      <a
+        id="footer-appeal-link"
+        class="footer-link"
+        href="mailto:hongyang@agent.qq.com"
+      >成绩异议邮箱：hongyang@agent.qq.com</a>
     </footer>
   </div>
 
