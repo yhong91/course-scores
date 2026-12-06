@@ -952,6 +952,7 @@ function renderCatalogView() {
   els.lookupCard.classList.add("hidden");
   els.resultArea.classList.add("hidden");
   els.catalogView.classList.remove("hidden");
+  els.footerText.textContent = "课程阶段得分查询与总评预测 · 仅供学习规划参考";
 
   const list = catalog?.courses || [];
   if (list.length === 0) {
@@ -1016,7 +1017,7 @@ async function openCourse(slug, pushHistory = true) {
   els.courseTitle.textContent = course.officialName;
   els.courseSubtitle.innerHTML = `${escapeHtml(course.teachingClass)}<span class="dot">·</span><span>阶段性得分查询与总评得分范围预测</span>`;
   els.snapshotPill.textContent = `数据快照：${course.snapshotDate}`;
-  els.footerText.textContent = `《${course.officialName}》· 静态本地解密版`;
+  els.footerText.textContent = `《${course.officialName}》${course.term ? ` · ${course.term}` : ""} · 仅供学习规划参考`;
 
   // 动态权重徽章
   const chips = (rubric.components || []).map((c) =>
