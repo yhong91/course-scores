@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 4,
+  "updatedAt": "2026-12-06",
+  "courses": [
+    {
+      "slug": "2026-fall-cn",
+      "officialName": "计算机网络与通讯原理",
+      "shortName": "计算机网络",
+      "term": "2026-2027 学年第 1 学期",
+      "teachingClass": "2024级教育技术学(师范)",
+      "college": "教育学院",
+      "snapshotDate": "2026-12-06",
+      "dataPath": "courses/2026-fall-cn/scores.enc.json",
+      "summary": "平时分 10% + 课后作业 20% + 实验作业 30%（初评） + 期末考试 40%"
+    }
+  ]
+}

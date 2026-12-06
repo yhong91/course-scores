@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>课程阶段得分查询与总评预测</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23163a5f'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='28' font-weight='700' fill='%23ffffff'%3E分%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="page-shell">
+    <!-- 顶部横幅 -->
+    <header class="hero">
+      <div class="hero-top">
+        <span class="eyebrow" id="hero-eyebrow">课程成绩查询与总评预测平台</span>
+        <div class="hero-top-right">
+          <span class="snapshot-pill" id="snapshot-pill">加载中…</span>
+          <button id="btn-back-catalog" type="button" class="btn-hero-ghost hidden">切换课程</button>
+        </div>
+      </div>
+      <h1 id="course-title">课程阶段得分查询与总评预测</h1>
+      <p class="hero-sub" id="course-subtitle">请选择当前开放查询的课程</p>
+      <div class="weight-strip hidden" id="weight-strip" aria-label="课程总评权重结构"></div>
+    </header>
+
+    <!-- 环境/加载错误提示 -->
+    <div id="env-alert" class="alert alert-danger hidden" role="alert"></div>
+
+    <!-- 视图 1：多课程选择目录 -->
+    <section id="catalog-view" class="hidden" aria-label="开放查询课程列表">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>当前开放查询的课程</h2>
+            <p class="muted">点击您所在的课程进入个人阶段得分查询与期末总评范围预测。</p>
+          </div>
+        </div>
+        <div id="catalog-grid" class="catalog-grid"></div>
+        <p class="privacy-note">
+          隐私说明：本站点所有个人成绩均按个人学号与姓名独立加密存储，查询与解密完全在浏览器本地完成，不会向服务器上传任何信息。
+        </p>
+      </div>
+    </section>
+
+    <!-- 视图 2：单课查询表单 -->
+    <section id="lookup-card" class="card lookup-card hidden">
+      <div class="card-head">
+        <div>
+          <h2>查询个人阶段得分</h2>
+          <p class="muted">请输入本人的学号与姓名，验证后即可查看已落袋实得分、逐项明细与总评得分范围。</p>
+        </div>
+      </div>
+
+      <form id="lookup-form" class="lookup-form" novalidate>
+        <div class="field">
+          <label for="input-id">学号</label>
+          <input
+            id="input-id"
+            name="studentId"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="请输入学号"
+            required
+          />
+        </div>
+        <div class="field">
+          <label for="input-name">姓名</label>
+          <input
+            id="input-name"
+            name="studentName"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="请输入中文姓名"
+            required
+          />
+        </div>
+        <button id="btn-submit" type="submit" class="btn-primary">查询我的得分</button>
+      </form>
+
+      <div id="lookup-error" class="alert alert-warn hidden" role="alert"></div>
+
+      <p class="privacy-note">
+        隐私说明：本页面个人成绩均按「学号 + 姓名」独立加密存储，查询与解密完全在您的浏览器本地完成，不会向任何服务器上传数据。
+      </p>
+    </section>
+
+    <!-- 视图 3：学生个人结果主视图 -->
+    <main id="result-area" class="hidden" aria-live="polite">
+      <!-- 身份栏 -->
+      <section class="identity-bar">
+        <div class="identity-info">
+          <span class="identity-avatar" id="stu-avatar">学</span>
+          <div>
+            <div class="identity-name">
+              <strong id="stu-name">—</strong>
+              <span class="identity-id" id="stu-id">—</span>
+            </div>
+            <div class="identity-meta" id="stu-meta">—</div>
+          </div>
+        </div>
+        <button id="btn-logout" type="button" class="btn-ghost">切换查询 / 退出</button>
+      </section>
+
+      <!-- 动态 KPI 总览 -->
+      <section class="kpi-grid" id="kpi-grid" aria-label="当前已落袋实得分总览"></section>
+
+      <!-- 总评得分范围与期末预测器 -->
+      <section class="card predictor-card" aria-labelledby="predictor-heading">
+        <div class="card-head">
+          <div>
+            <h2 id="predictor-heading">总评得分范围与期末预测</h2>
+            <p class="muted">默认不勾选任何条件，展示「后续全 0 分 ~ 后续全满分」的理论范围；可按需勾选组合推演。</p>
+          </div>
+          <button id="btn-reset-pred" type="button" class="btn-link">清空勾选（恢复全范围）</button>
+        </div>
+
+        <div class="predictor-layout">
+          <!-- 左：可自由组合勾选的条件 -->
+          <div class="predictor-controls">
+            <div class="option-card" id="opt-card-pace">
+              <label class="option-toggle">
+                <input type="checkbox" id="chk-use-pace" />
+                <div class="option-text">
+                  <strong>按当前步调继续后续学习</strong>
+                  <span id="pace-desc">尚未完成的平时、作业与实验等过程任务按当前阶段得分率延续</span>
+                </div>
+              </label>
+              <div class="option-foot" id="pace-foot">—</div>
+            </div>
+
+            <div class="option-card" id="opt-card-exam">
+              <label class="option-toggle">
+                <input type="checkbox" id="chk-use-exam" />
+                <div class="option-text">
+                  <strong id="exam-opt-title">设定预计期末考试卷面分（占 40%）</strong>
+                  <span>锁定预计期末卷面得分，观察最终总评或收窄总评范围</span>
+                </div>
+              </label>
+              <div class="option-body hidden" id="exam-control-body">
+                <div class="control-header">
+                  <label for="exam-score-range">预计期末卷面分</label>
+                  <div class="control-num-wrap">
+                    <input id="exam-score-num" type="number" min="0" max="100" step="1" value="75" aria-label="预计期末考试卷面分" />
+                    <span>分</span>
+                  </div>
+                </div>
+                <input id="exam-score-range" type="range" min="0" max="100" step="1" value="75" />
+                <div class="preset-row">
+                  <button type="button" class="preset-btn" data-target="exam" data-val="60">60 分</button>
+                  <button type="button" class="preset-btn" data-target="exam" data-val="70">70 分</button>
+                  <button type="button" class="preset-btn" data-target="exam" data-val="80">80 分</button>
+                  <button type="button" class="preset-btn" data-target="exam" data-val="90">90 分</button>
+                </div>
+                <div class="control-foot" id="exam-contrib-text">—</div>
+              </div>
+              <div class="option-foot" id="exam-foot">未勾选：期末考试按「0 分（下限）~ 100 分（上限）」计入范围。</div>
+            </div>
+
+            <div class="option-card hidden" id="opt-card-bonus">
+              <label class="option-toggle">
+                <input type="checkbox" id="chk-use-bonus" />
+                <div class="option-text">
+                  <strong id="bonus-opt-title">计划完成选做实验</strong>
+                  <span id="bonus-opt-desc">选做补分不超过对应考核项已损失分值</span>
+                </div>
+              </label>
+              <div class="option-body hidden" id="bonus-control-body">
+                <div class="control-header">
+                  <label for="lab-bonus-range">预计选做补分</label>
+                  <div class="control-num-wrap">
+                    <input id="lab-bonus-num" type="number" min="0" max="6" step="0.5" value="6" aria-label="预计选做补分" />
+                    <span>分</span>
+                  </div>
+                </div>
+                <input id="lab-bonus-range" type="range" min="0" max="6" step="0.5" value="6" />
+                <div class="preset-row" id="bonus-preset-row">
+                  <button type="button" class="preset-btn" data-target="bonus" data-val="3">+3 分</button>
+                  <button type="button" class="preset-btn is-selected" data-target="bonus" data-val="6">补满（+6）</button>
+                </div>
+                <div class="control-foot" id="lab-bonus-note">—</div>
+              </div>
+              <div class="option-foot" id="bonus-foot">未勾选：当前范围不含选做补分。</div>
+            </div>
+          </div>
+
+          <!-- 右：总评范围 / 单点预测看板 -->
+          <div class="predictor-output">
+            <div class="forecast-hero">
+              <div class="forecast-label" id="pred-mode-label">总评得分范围（后续全 0 分 ~ 后续全满分）</div>
+              <div class="forecast-score-row">
+                <span class="forecast-score" id="pred-main-val">0.0 ~ 100.0</span>
+                <span class="forecast-unit">/ 100</span>
+                <span class="grade-badge" id="pred-grade-badge">—</span>
+              </div>
+              <div class="forecast-breakdown" id="pred-breakdown">—</div>
+
+              <!-- 范围条 -->
+              <div class="range-vis-wrap" id="range-vis-wrap">
+                <div class="range-track" role="img" aria-label="总评得分可能区间示意">
+                  <div class="range-floor" id="range-floor"></div>
+                  <div class="range-span" id="range-span"></div>
+                  <div class="pass-marker" id="range-pass-marker" title="及格线"><span>60</span></div>
+                </div>
+                <div class="stack-legend">
+                  <span><i class="dot-c seg-floor"></i>当前下限 <b id="leg-low">0.0</b></span>
+                  <span><i class="dot-c seg-span"></i>可争取空间 <b id="leg-span">+0.0</b></span>
+                  <span><i class="dot-c seg-cap"></i>当前上限 <b id="leg-high">0.0</b></span>
+                </div>
+              </div>
+
+              <!-- 动态多色堆叠条 -->
+              <div class="stack-wrap hidden" id="stack-vis-wrap">
+                <div class="stack-bar" id="stack-bar" role="img" aria-label="各项成绩对总评的贡献比例"></div>
+                <div class="stack-legend" id="stack-legend"></div>
+              </div>
+            </div>
+
+            <!-- 目标总评反推 -->
+            <div class="target-panel" id="target-panel">
+              <div class="subhead-row">
+                <h3 id="target-heading">目标总评反推（所需最低期末卷面分）</h3>
+                <span class="muted small">点击卡片可一键勾选并代入期末滑块</span>
+              </div>
+              <div class="target-grid" id="target-grid"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 全学期进度与各项得分拆解表 -->
+        <div class="matrix-panel">
+          <div class="subhead-row">
+            <h3>全学期进度与各项得分拆解</h3>
+            <span class="muted small" id="semester-note">—</span>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table breakdown-table">
+              <thead>
+                <tr>
+                  <th>考核项（满分）</th>
+                  <th>当前进度 / 全学期</th>
+                  <th>已落袋实得分（全 0 下限）</th>
+                  <th>按当前步调折算</th>
+                  <th>后续全满上限</th>
+                </tr>
+              </thead>
+              <tbody id="breakdown-tbody"></tbody>
+              <tfoot>
+                <tr id="breakdown-tfoot"></tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 动态渲染各考核项明细（全宽手风琴卡 + 双栏明细卡） -->
+      <div id="components-full-container"></div>
+      <section class="detail-grid" id="components-grid-container"></section>
+
+      <!-- 总评规则与说明 -->
+      <section class="card rules-card" id="rules-card">
+        <h2>总评细则与说明</h2>
+        <ul class="rules-list" id="rules-list"></ul>
+      </section>
+    </main>
+
+    <footer class="page-footer">
+      <span id="footer-text">课程阶段得分查询与总评预测 · 静态本地解密版</span>
+    </footer>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

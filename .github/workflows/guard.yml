@@ -1,0 +1,78 @@
+name: Privacy & Structure Guard
+
+on:
+  push:
+    branches: [main, gh-pages]
+  pull_request:
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify no plaintext PII or disallowed files
+        run: |
+          python3 - <<'PY'
+          import json
+          import pathlib
+          import re
+          import sys
+
+          root = pathlib.Path(".")
+          allowed_root = {
+              ".nojekyll", ".gitignore", "index.html", "styles.css", "app.js", "AGENTS.md",
+          }
+          forbidden_ext = {".xlsx", ".xls", ".csv", ".pdf", ".docx", ".doc", ".py"}
+          errors = []
+
+          for p in root.rglob("*"):
+              if not p.is_file():
+                  continue
+              rel = p.relative_to(root)
+              parts = rel.parts
+              if parts[0] == ".git" or parts[0] == ".github":
+                  continue
+
+              if p.suffix.lower() in forbidden_ext:
+                  errors.append(f"Disallowed file type: {rel}")
+                  continue
+
+              if len(parts) == 1:
+                  if parts[0] not in allowed_root:
+                      errors.append(f"Unexpected root file: {rel}")
+              elif parts[0] == "courses":
+                  if rel.as_posix() == "courses/catalog.json":
+                      pass
+                  elif len(parts) == 3 and parts[2] == "scores.enc.json":
+                      pass
+                  else:
+                      errors.append(f"Unexpected file under courses/: {rel}")
+              else:
+                  errors.append(f"Unexpected directory: {rel}")
+
+          # 校验 catalog.json 与每个 scores.enc.json 的结构及零明文规则
+          id_pattern = re.compile(r"\b1120\d{8}\b|\b202\d{7,9}\b")
+          forbidden_keys = ('"studentName"', '"studentId"', '"student_name"', '"student_no"')
+
+          for enc_file in root.glob("courses/*/scores.enc.json"):
+              text = enc_file.read_text(encoding="utf-8")
+              for fk in forbidden_keys:
+                  if fk in text:
+                      errors.append(f"Plaintext key {fk} found in {enc_file}")
+              if id_pattern.search(text):
+                  errors.append(f"Possible student ID pattern found in {enc_file}")
+              data = json.loads(text)
+              if data.get("crypto", {}).get("cipher") != "AES-256-GCM":
+                  errors.append(f"Missing AES-256-GCM cipher metadata in {enc_file}")
+              for k, v in (data.get("records") or {}).items():
+                  if set(v.keys()) != {"iv", "ct"}:
+                      errors.append(f"Record {k} in {enc_file} must only contain iv and ct")
+                      break
+
+          if errors:
+              print("PRIVACY GUARD FAILED:")
+              for e in errors:
+                  print(" -", e)
+              sys.exit(1)
+          print("Privacy & structure guard passed.")
+          PY
