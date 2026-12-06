@@ -686,7 +686,7 @@ function updateAppealDraft() {
   const catOption = els.appealCategory.selectedOptions?.[0];
   const catLabel = catOption ? catOption.textContent : "成绩异议";
   const targetText = els.appealTarget.value.trim() || "请补充具体项（如实验三 第1.1题）";
-  const reasonText = els.appealReason.value.trim() || "（请在此补充原报告页码、提交截图说明或其他核查依据）";
+  const reasonText = els.appealReason.value.trim() || "（请写明按期已交原报告中的页码、扣分项及自动评分误判之处；不接受补交或后补材料）";
 
   const compSummary = (stu.components || [])
     .map((c) => `${c.label} 落袋 ${c.earnedScore.toFixed(2)} / 步调 ${c.paceScore.toFixed(2)}`)
@@ -703,7 +703,7 @@ function updateAppealDraft() {
     `【异议理由与核查依据】`,
     reasonText,
     "",
-    "（注：如有补充截图或 .topo 附件，请直接添加到本邮件附件中发送。）",
+    "（注：实验复核完全基于按期已提交的原始作业内容，不允许补交或后补截图/附件，仅在自动评分误判时受理。）",
   ].join("\n");
 
   els.appealPreviewSubject.textContent = subject;
