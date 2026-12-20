@@ -20,7 +20,7 @@ jobs:
 
           root = pathlib.Path(".")
           allowed_root = {
-              ".nojekyll", ".gitignore", "index.html", "styles.css", "app.js", "AGENTS.md",
+              ".nojekyll", ".gitignore", "index.html", "styles.css", "app.js", "AGENTS.md", "README.md",
           }
           forbidden_ext = {".xlsx", ".xls", ".csv", ".pdf", ".docx", ".doc", ".py"}
           errors = []
