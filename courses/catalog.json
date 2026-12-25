@@ -1,6 +1,6 @@
 {
   "schemaVersion": 4,
-  "updatedAt": "2026-12-21",
+  "updatedAt": "2026-12-25",
   "courses": [
     {
       "slug": "2026-fall-cn",
@@ -9,7 +9,7 @@
       "term": "2026-2027 学年第 1 学期",
       "teachingClass": "2024级教育技术学(师范)",
       "college": "教育学院",
-      "snapshotDate": "2026-12-21",
+      "snapshotDate": "2026-12-25",
       "appealEmail": "hongyang@agent.qq.com",
       "dataPath": "courses/2026-fall-cn/scores.enc.json",
       "summary": "平时分 10% + 课后作业 20% + 实验作业 30% + 期末考试 40%"
