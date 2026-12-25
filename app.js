@@ -241,6 +241,7 @@ function rangeBadgeMeta(low, high, passLine) {
 }
 
 function labChipClass(item) {
+  if (item.optional && item.pending) return "lab-chip-pending";
   if (!item.submitted) return "lab-chip-low";
   const pct = item.maxScore > 0 ? (item.score / item.maxScore) * 100 : item.score;
   if (pct < 60) return "lab-chip-low";
@@ -252,6 +253,7 @@ function labChipClass(item) {
 function tagClass(tone) {
   if (tone === "ok") return "tag-ok";
   if (tone === "warn" || tone === "waived") return "tag-waived";
+  if (tone === "pending") return "tag-pending";
   return "tag-miss";
 }
 
@@ -332,12 +334,19 @@ function buildAccordionItemsHtml(items, onlyDeducted, openKeys) {
       const maxScore = item.maxScore || 100;
       let scoreChipText = "";
       let deductMeta = "";
-      if (!item.submitted) {
+      if (item.optional && item.pending) {
+        scoreChipText = item.deadline ? `选做 · 待提交（${item.deadline}）` : "选做 · 待提交";
+        deductMeta = "选做补分（不扣常规分）";
+      } else if (!item.submitted) {
         scoreChipText = "未提交 · 0 分";
         deductMeta = "未提交";
       } else if (item.zeroReason) {
         scoreChipText = `0 / ${fmtNum(maxScore)}`;
         deductMeta = `整份计 0（${item.zeroReason}）`;
+      } else if (item.optional) {
+        const bonusSuffix = item.bonusRaw !== undefined ? ` · 折 +${fmtNum(item.bonusRaw)}` : "";
+        scoreChipText = `${fmtNum(item.score)} / ${fmtNum(maxScore)}${bonusSuffix}`;
+        deductMeta = item.deductedCount > 0 ? `选做补分 · ${item.deductedCount} 项有扣分` : "选做补分 · 全项满分";
       } else {
         scoreChipText = `${fmtNum(item.score)} / ${fmtNum(maxScore)}`;
         deductMeta = item.deductedCount > 0 ? `${item.deductedCount} 项有扣分` : "全项满分";
@@ -562,16 +571,30 @@ function renderStudentDetails(stu) {
   els.optCardBonus.classList.toggle("hidden", !bonusEnabled);
   if (bonusEnabled) {
     const cap = Number(optBonus.cap);
-    els.bonusOptTitle.textContent = `${optBonus.label || "计划完成选做任务"}（最多补 ${fmtNum(cap)} 分）`;
-    els.bonusOptDesc.textContent = optBonus.description || `最多补 ${fmtNum(cap)} 分，不超过对应考核项已损失分值`;
-    els.labBonusRange.max = String(cap);
-    els.labBonusNum.max = String(cap);
-    const half = Math.round((cap / 2) * 2) / 2;
-    els.bonusPresetRow.innerHTML = `
-      <button type="button" class="preset-btn" data-target="bonus" data-val="${half}">+${fmtNum(half)} 分</button>
-      <button type="button" class="preset-btn is-selected" data-target="bonus" data-val="${cap}">补满（+${fmtNum(cap)}）</button>
-    `;
-    bindPresetButtons();
+    const appliedComp = (stu.components || []).find(
+      (c) => c.id === (optBonus.targetComponentId || "") && c.bonusApplied
+    );
+    if (appliedComp && appliedComp.bonusApplied) {
+      const ba = appliedComp.bonusApplied;
+      els.chkUseBonus.checked = false;
+      els.chkUseBonus.disabled = true;
+      els.bonusOptTitle.textContent = `已完成选做${ba.key || "实验"}（${fmtNum(ba.score)} / ${fmtNum(ba.maxScore)}）`;
+      els.bonusOptDesc.textContent = `理论可补 +${ba.rawBonus.toFixed(2)} 分，已按规则自动计入上方${appliedComp.label}（不超已损分值，不重复叠加预测）。`;
+      els.bonusFoot.textContent = `当前已生效：下限 +${ba.earnedEff.toFixed(2)} · 步调 +${ba.paceEff.toFixed(2)} · 上限 +${ba.maxEff.toFixed(2)} 分。`;
+    } else {
+      els.chkUseBonus.disabled = false;
+      els.bonusOptTitle.textContent = `${optBonus.label || "计划完成选做任务"}（最多补 ${fmtNum(cap)} 分）`;
+      els.bonusOptDesc.textContent = optBonus.description || `最多补 ${fmtNum(cap)} 分，不超过对应考核项已损失分值`;
+      els.bonusFoot.textContent = "未勾选：当前范围不含选做补分。";
+      els.labBonusRange.max = String(cap);
+      els.labBonusNum.max = String(cap);
+      const half = Math.round((cap / 2) * 2) / 2;
+      els.bonusPresetRow.innerHTML = `
+        <button type="button" class="preset-btn" data-target="bonus" data-val="${half}">+${fmtNum(half)} 分</button>
+        <button type="button" class="preset-btn is-selected" data-target="bonus" data-val="${cap}">补满（+${fmtNum(cap)}）</button>
+      `;
+      bindPresetButtons();
+    }
   }
 
   // 总评规则列表
@@ -640,6 +663,7 @@ function quickSuggestionsFor(stu, categoryId) {
   for (const sec of comp.sections || []) {
     if (sec.kind === "accordion_rubric") {
       for (const it of sec.items || []) {
+        if (it.optional && it.pending) continue;
         const scText = !it.submitted ? "未提交" : it.zeroReason ? `0分(${it.zeroReason})` : `${fmtNum(it.score)}分`;
         out.push({ label: `${it.key}（${scText}）`, value: `${it.key}（当前 ${scText}）` });
       }
@@ -862,9 +886,10 @@ function updatePrediction() {
   const bonusCap = Number(optBonus.cap || 0);
   const bonusTargetId = optBonus.targetComponentId || "";
 
+  const hasAppliedBonus = (stu.components || []).some((c) => c.id === bonusTargetId && c.bonusApplied);
   const usePace = els.chkUsePace.checked;
   const useExam = examWeight > 0 && els.chkUseExam.checked;
-  const useBonus = bonusEnabled && els.chkUseBonus.checked;
+  const useBonus = bonusEnabled && !hasAppliedBonus && els.chkUseBonus.checked;
   const examScore = clamp(els.examScoreNum.value, 0, 100);
   const bonusVal = useBonus ? clamp(els.labBonusNum.value, 0, bonusCap) : 0;
 

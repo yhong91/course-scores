@@ -1061,6 +1061,7 @@ input[type="range"] {
 .lab-chip-excellent { background: #dcfce7; color: #166534; }
 .lab-chip-good      { background: #dbeafe; color: #1e40af; }
 .lab-chip-pass      { background: #fef3c7; color: #92400e; }
+.lab-chip-pending   { background: #e0f2fe; color: #075985; }
 .lab-chip-low       { background: #fee2e2; color: #991b1b; }
 
 .lab-deduct-meta {
@@ -1286,6 +1287,7 @@ input[type="range"] {
 
 .tag-ok      { background: #dcfce7; color: #166534; }
 .tag-waived  { background: #fef3c7; color: #92400e; }
+.tag-pending { background: #e0f2fe; color: #075985; }
 .tag-miss    { background: #fee2e2; color: #991b1b; }
 
 .mini-stats {
